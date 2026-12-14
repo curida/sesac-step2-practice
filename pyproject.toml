@@ -29,6 +29,7 @@ dependencies = [
     # day11: LangGraph 그래프와 체크포인터
     "langgraph>=1.2",
     "langgraph-checkpoint-sqlite>=3.1",
+    "pdfplumber>=0.11.11",
 ]
 
 # 리눅스에서는 GPU 용 torch 대신 가벼운 CPU 용을 받습니다(맥과 윈도는 기본 PyPI 가 CPU 용)
