@@ -8,7 +8,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_upstage import ChatUpstage
 from pydantic import BaseModel, Field
 
-from step5_search_missions import add_genre_names, search_movies
+from step5_search_missions import add_genre_names, make_vector_store, search_movies
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -112,6 +112,22 @@ def make_recommendation_answer(recommendations):
     return "\n\n".join(sections)
 
 
+def create_recommendation_resources():
+    load_dotenv()
+    upstage_api_key = os.getenv("UPSTAGE_API_KEY")
+    if not upstage_api_key:
+        raise RuntimeError("UPSTAGE_API_KEY가 설정되지 않았습니다.")
+
+    output_dir = Path(__file__).parent / "outputs"
+    id_to_name, name_to_id = load_genre_maps(output_dir)
+    return {
+        "model": ChatUpstage(model="solar-mini-4-5", api_key=upstage_api_key),
+        "vector_store": make_vector_store(),
+        "id_to_name": id_to_name,
+        "name_to_id": name_to_id,
+    }
+
+
 def summarize_found_movies(found_movies):
     return [
         {
@@ -126,16 +142,13 @@ def summarize_found_movies(found_movies):
     ]
 
 
-def recommend_movies(question):
-    load_dotenv()
-    upstage_api_key = os.getenv("UPSTAGE_API_KEY")
-    if not upstage_api_key:
-        raise RuntimeError("UPSTAGE_API_KEY가 설정되지 않았습니다.")
-
-    output_dir = Path(__file__).parent / "outputs"
-    id_to_name, name_to_id = load_genre_maps(output_dir)
+def recommend_movies(question, resources=None):
+    if resources is None:
+        resources = create_recommendation_resources()
+    id_to_name = resources["id_to_name"]
+    name_to_id = resources["name_to_id"]
     genre_names = list(name_to_id)
-    model = ChatUpstage(model="solar-mini-4-5", api_key=upstage_api_key)
+    model = resources["model"]
 
     extraction_prompt = ChatPromptTemplate.from_messages(
         [
@@ -160,7 +173,12 @@ def recommend_movies(question):
     where = conditions_to_filter(conditions, name_to_id)
 
     search_query = conditions.search_query.strip() or question
-    found_movies = search_movies(search_query, where=where, k=3)
+    found_movies = search_movies(
+        search_query,
+        where=where,
+        k=3,
+        vector_store=resources["vector_store"],
+    )
     add_genre_names(found_movies, id_to_name)
 
     if not found_movies:
@@ -224,6 +242,7 @@ def recommend_movies(question):
                     "genre_names": movie["genre_names"],
                     "vote_average": movie["vote_average"],
                     "similarity": movie["similarity"],
+                    "overview": movie["overview"],
                 }
             )
 
