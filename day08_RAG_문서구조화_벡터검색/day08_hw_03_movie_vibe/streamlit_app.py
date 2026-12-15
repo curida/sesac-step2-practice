@@ -93,4 +93,4 @@ if question:
     )
 
 st.divider()
-st.caption(f"데이터 출처: TMDB. {NOTICE}")
+st.caption(NOTICE)  # TMDB 이용약관이 요구하는 출처 고지
